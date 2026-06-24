@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Focus Timer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #0f0f13;
+    color: #e8e8f0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 36px;
+    user-select: none;
+  }
+
+  h1 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #666;
+  }
+
+  /* Mode tabs */
+  .modes {
+    display: flex;
+    gap: 8px;
+  }
+
+  .mode-btn {
+    background: none;
+    border: 1px solid #2a2a35;
+    color: #666;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 6px 16px;
+    border-radius: 99px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .mode-btn.active {
+    background: #1e1e2a;
+    border-color: #5c6ef8;
+    color: #c4caff;
+  }
+
+  /* Ring */
+  .ring-wrap {
+    position: relative;
+    width: 260px;
+    height: 260px;
+  }
+
+  svg.ring {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .ring-track {
+    fill: none;
+    stroke: #1e1e2a;
+    stroke-width: 10;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: #5c6ef8;
+    stroke-width: 10;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke 0.4s;
+  }
+
+  .ring-progress.break { stroke: #3ecf8e; }
+  .ring-progress.long-break { stroke: #f0a93a; }
+
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .time-display {
+    font-size: 56px;
+    font-weight: 200;
+    letter-spacing: -2px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .phase-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #555;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .btn-main {
+    background: #5c6ef8;
+    border: none;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 14px 48px;
+    border-radius: 99px;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+  }
+
+  .btn-main:hover { background: #6e7fff; }
+  .btn-main:active { transform: scale(0.97); }
+  .btn-main.break { background: #3ecf8e; }
+  .btn-main.long-break { background: #f0a93a; }
+
+  .btn-icon {
+    background: none;
+    border: 1px solid #2a2a35;
+    color: #555;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .btn-icon:hover { border-color: #444; color: #aaa; }
+
+  /* Session dots */
+  .sessions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #2a2a35;
+    transition: background 0.3s;
+  }
+
+  .dot.done { background: #5c6ef8; }
+  .dot.current { background: #5c6ef8; opacity: 0.4; animation: pulse 1.5s infinite; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+
+  /* Stats bar */
+  .stats {
+    font-size: 11px;
+    color: #444;
+    letter-spacing: 0.05em;
+  }
+
+  .stats span { color: #888; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<h1>Focus Timer</h1>
+
+<div class="modes">
+  <button class="mode-btn active" data-mode="focus">Focus</button>
+  <button class="mode-btn" data-mode="break">Short Break</button>
+  <button class="mode-btn" data-mode="long-break">Long Break</button>
+</div>
+
+<div class="ring-wrap">
+  <svg class="ring" viewBox="0 0 260 260">
+    <circle class="ring-track" cx="130" cy="130" r="115"/>
+    <circle class="ring-progress" id="ring" cx="130" cy="130" r="115"/>
+  </svg>
+  <div class="ring-center">
+    <div class="time-display" id="time">25:00</div>
+    <div class="phase-label" id="phase-label">Ready to focus</div>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="btn-icon" id="btn-reset" title="Reset">↺</button>
+  <button class="btn-main" id="btn-start">Start</button>
+  <button class="btn-icon" id="btn-skip" title="Skip">⇥</button>
+</div>
+
+<div class="sessions" id="sessions"></div>
+
+<div class="stats" id="stats">Today: <span id="stat-sessions">0</span> sessions · <span id="stat-minutes">0</span> min focused</div>
+
+<script>
+const MODES = {
+  focus:      { label: 'Focus',       duration: 25 * 60, phaseLabel: 'Stay focused',   cls: '' },
+  break:      { label: 'Short Break', duration: 5 * 60,  phaseLabel: 'Take a breather', cls: 'break' },
+  'long-break': { label: 'Long Break', duration: 15 * 60, phaseLabel: 'Well deserved!', cls: 'long-break' },
+};
+
+const CYCLE = ['focus', 'break', 'focus', 'break', 'focus', 'break', 'focus', 'long-break'];
+
+let mode = 'focus';
+let totalSeconds = MODES[mode].duration;
+let remaining = totalSeconds;
+let running = false;
+let interval = null;
+let cycleIndex = 0;
+let completedSessions = 0;
+let totalFocusedSeconds = 0;
+
+const r = 115;
+const circumference = 2 * Math.PI * r;
+
+const ringEl    = document.getElementById('ring');
+const timeEl    = document.getElementById('time');
+const phaseEl   = document.getElementById('phase-label');
+const btnStart  = document.getElementById('btn-start');
+const btnReset  = document.getElementById('btn-reset');
+const btnSkip   = document.getElementById('btn-skip');
+const sessionsEl= document.getElementById('sessions');
+const statSess  = document.getElementById('stat-sessions');
+const statMin   = document.getElementById('stat-minutes');
+
+ringEl.style.strokeDasharray = circumference;
+
+function setProgress(frac) {
+  ringEl.style.strokeDashoffset = circumference * (1 - frac);
+}
+
+function formatTime(s) {
+  const m = Math.floor(s / 60).toString().padStart(2, '0');
+  const sec = (s % 60).toString().padStart(2, '0');
+  return `${m}:${sec}`;
+}
+
+function applyMode(m) {
+  mode = m;
+  totalSeconds = MODES[m].duration;
+  remaining = totalSeconds;
+  const cls = MODES[m].cls;
+  ringEl.className = 'ring-progress' + (cls ? ' ' + cls : '');
+  btnStart.className = 'btn-main' + (cls ? ' ' + cls : '');
+  phaseEl.textContent = MODES[m].phaseLabel;
+  timeEl.textContent = formatTime(remaining);
+  setProgress(1);
+}
+
+function setMode(m) {
+  stop();
+  applyMode(m);
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === m);
+  });
+}
+
+function renderDots() {
+  sessionsEl.innerHTML = '';
+  for (let i = 0; i < 8; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i < cycleIndex ? ' done' : i === cycleIndex ? ' current' : '');
+    sessionsEl.appendChild(d);
+  }
+}
+
+function tick() {
+  remaining--;
+  timeEl.textContent = formatTime(remaining);
+  setProgress(remaining / totalSeconds);
+  if (remaining <= 0) finish();
+}
+
+function finish() {
+  stop();
+  if (CYCLE[cycleIndex] === 'focus') {
+    completedSessions++;
+    totalFocusedSeconds += MODES.focus.duration;
+    statSess.textContent = completedSessions;
+    statMin.textContent = Math.round(totalFocusedSeconds / 60);
+  }
+  cycleIndex = (cycleIndex + 1) % CYCLE.length;
+  renderDots();
+  chime();
+  const next = CYCLE[cycleIndex];
+  setTimeout(() => setMode(next), 800);
+}
+
+function start() {
+  if (running) return;
+  running = true;
+  phaseEl.textContent = MODES[mode].phaseLabel;
+  interval = setInterval(tick, 1000);
+  btnStart.textContent = 'Pause';
+}
+
+function pause() {
+  running = false;
+  clearInterval(interval);
+  btnStart.textContent = 'Resume';
+  phaseEl.textContent = 'Paused';
+}
+
+function stop() {
+  running = false;
+  clearInterval(interval);
+  btnStart.textContent = 'Start';
+}
+
+function reset() {
+  stop();
+  remaining = totalSeconds;
+  timeEl.textContent = formatTime(remaining);
+  setProgress(1);
+  phaseEl.textContent = MODES[mode].phaseLabel;
+}
+
+function skip() {
+  stop();
+  cycleIndex = (cycleIndex + 1) % CYCLE.length;
+  renderDots();
+  setMode(CYCLE[cycleIndex]);
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === CYCLE[cycleIndex]);
+  });
+}
+
+function chime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const notes = [523.25, 659.25, 783.99, 1046.50];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const t = ctx.currentTime + i * 0.22;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.18, t + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      osc.start(t);
+      osc.stop(t + 0.6);
+    });
+  } catch(e) {}
+}
+
+btnStart.addEventListener('click', () => running ? pause() : start());
+btnReset.addEventListener('click', reset);
+btnSkip.addEventListener('click', skip);
+
+document.querySelectorAll('.mode-btn').forEach(b => {
+  b.addEventListener('click', () => setMode(b.dataset.mode));
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); running ? pause() : start(); }
+  if (e.code === 'KeyR') reset();
+  if (e.code === 'KeyS') skip();
+});
+
+// Init
+applyMode('focus');
+renderDots();
+setProgress(1);
+</script>
+</body>
+</html>
